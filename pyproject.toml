@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vera"
+version = "0.1.0"
+description = "VERA, a local life assistant. Vigilant Everyday Routine Assistant."
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "sqlite-vec",
+]
+
+[project.optional-dependencies]
+voice = [
+    "sounddevice",
+    "kokoro-onnx",
+    "onnxruntime",
+    "silero-vad",
+    "pynput",
+    "pystray",
+    "Pillow",
+]
+mac = [
+    "mlx-lm",
+    "mlx-whisper",
+    "mlx-audio",
+]
+windows = [
+    "faster-whisper",
+    "llama-cpp-python",
+]
+embed = [
+    "fastembed",
+]
+dev = [
+    "pytest",
+]
+
+[project.scripts]
+vera = "vera.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vera"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/vera"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

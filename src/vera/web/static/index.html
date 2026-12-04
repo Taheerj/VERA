@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VERA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="sky"></div>
+  <canvas id="space"></canvas>
+  <div id="orb"></div>
+  <canvas id="dust"></canvas>
+  <div id="ship" aria-hidden="true">
+    <div class="bracket">
+      <i></i><i></i><i></i><i></i>
+    </div>
+  </div>
+  <div class="bezel" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+    <b id="bezel-note"></b>
+  </div>
+  <div id="app">
+    <nav class="neocom" aria-label="Systems">
+      <div class="slot" id="slot-mic"><span>Mic</span><b id="mic-state">—</b></div>
+      <div class="slot" id="slot-model"><span>Model</span><b id="model-slot">—</b></div>
+      <div class="slot" id="slot-checks"><span>Checks</span><b id="check-state">—</b></div>
+      <div class="slot" id="slot-voice"><span>Voice</span><b id="voice-state">—</b></div>
+    </nav>
+    <main id="stage">
+      <header class="top">
+        <div>
+          <p class="mark"><span id="profile">—</span><b id="sec" class="sec-mid">—</b></p>
+          <h1>Vera <small id="model-state">—</small></h1>
+          <p class="ship-name"><small id="ship-figure">—</small></p>
+        </div>
+        <div class="top-meta">
+          <p id="mood" data-mood="listening">listening</p>
+          <time id="clock"></time>
+          <p id="temper">steady</p>
+        </div>
+      </header>
+      <p class="voice-tag" id="live-line"></p>
+      <p id="caption">Vera is listening.</p>
+      <div id="transfer" hidden>
+        <div class="meter"><span id="transfer-fill"></span></div>
+        <p id="transfer-meta"></p>
+      </div>
+      <form id="composer">
+        <label for="prompt">Tell Vera</label>
+        <div class="line">
+          <i></i><i></i><i></i><i></i>
+          <input id="prompt" name="prompt" autocomplete="off" placeholder="Talk to VERA…">
+          <button type="submit">Send</button>
+        </div>
+        <div class="fitting">
+          <div class="slots">
+            <div class="mod"><span>Model</span><b id="model-name">—</b></div>
+            <div class="mod"><span>Voice</span><b id="voice-fit">—</b></div>
+            <div class="mod"><span>Wake</span><b id="wake-name">—</b></div>
+          </div>
+          <div class="bars">
+            <label>CPU <em id="cpu-read">—</em></label>
+            <div class="bar"><span id="cpu-fill"></span></div>
+            <label>Grid <em id="pwr-read">—</em></label>
+            <div class="bar pwr"><span id="pwr-fill"></span></div>
+          </div>
+        </div>
+      </form>
+    </main>
+    <aside id="details">
+      <section class="window">
+        <header><button type="button" class="win-toggle" aria-expanded="true">Probe</button></header>
+        <div class="win-body">
+          <p id="now"></p>
+          <div id="probe"></div>
+        </div>
+      </section>
+      <section class="window">
+        <header><button type="button" class="win-toggle" aria-expanded="true">Route</button></header>
+        <div class="win-body" id="schedule"></div>
+      </section>
+      <section class="window" id="persona">
+        <header><button type="button" class="win-toggle" aria-expanded="true">Persona</button></header>
+        <div class="win-body" id="traits">
+          <label class="trait">Humor <input type="range" min="0" max="10" value="4" data-trait="humor" aria-label="Humor"><b>4</b></label>
+          <label class="trait">Dramatic <input type="range" min="0" max="10" value="2" data-trait="dramatic" aria-label="Dramatic"><b>2</b></label>
+          <label class="trait">Empathy <input type="range" min="0" max="10" value="6" data-trait="empathy" aria-label="Empathy"><b>6</b></label>
+          <label class="trait">Warmth <input type="range" min="0" max="10" value="5" data-trait="warmth" aria-label="Warmth"><b>5</b></label>
+          <label class="trait">Blunt <input type="range" min="0" max="10" value="4" data-trait="blunt" aria-label="Blunt"><b>4</b></label>
+        </div>
+      </section>
+      <section class="window grow">
+        <header>
+          <button type="button" class="win-toggle" aria-expanded="true">Local</button>
+          <span class="channel">Local</span>
+        </header>
+        <div class="win-body">
+          <div id="log" aria-live="polite"></div>
+          <div id="clips"></div>
+        </div>
+      </section>
+    </aside>
+    <section id="overview" class="window">
+      <header><button type="button" class="win-toggle" aria-expanded="true">Overview</button></header>
+      <div class="win-body">
+        <div class="overview-head"><span>Time</span><span>Type</span><span>Detail</span></div>
+        <div id="trace"></div>
+      </div>
+    </section>
+  </div>
+  <script src="holo-orb.js"></script>
+  <script>
+    const veraOrb = new HoloOrb({
+      container: "#orb",
+      preset: "jarvis",
+      density: 1,
+      glow: 1,
+      speed: 1,
+      seed: 7
+    });
+    let speakUntil = 0;
+    let hasRoute = false;
+    let statusChecks = [];
+    const looks = {
+      listening: { color: "#7eb6d6", hot: "#e7f3fb", coreColor: "#3d7eb8", glow: 0.9, room: "6, 10, 16" },
+      hearing: { color: "#9fd4f0", hot: "#f4fbff", coreColor: "#5aa6d4", glow: 1.15, room: "8, 16, 24" },
+      transcribing: { color: "#c5d4e2", hot: "#f2f6fa", coreColor: "#8aa4b8", glow: 0.8, room: "8, 12, 16" },
+      thinking: { color: "#6aa6ff", hot: "#e6f1ff", coreColor: "#2d5fe0", glow: 1.25, room: "6, 12, 28" },
+      speaking: { color: "#ff7a3c", hot: "#ffe0c2", coreColor: "#ff4a1a", glow: 1.4, room: "28, 10, 4" },
+      schedule: { color: "#e39a45", hot: "#ffe6c2", coreColor: "#c56a20", glow: 1.15, room: "24, 14, 4" },
+      loading: { color: "#e0b15a", hot: "#ffe6c4", coreColor: "#c48a2a", glow: 0.75, room: "18, 12, 6" },
+      error: { color: "#e15b55", hot: "#ffd4d4", coreColor: "#b4232c", glow: 1.1, room: "24, 6, 8" },
+      reconnecting: { color: "#8aa0b4", hot: "#e8eef4", coreColor: "#516578", glow: 0.65, room: "8, 12, 16" }
+    };
+    let lookName = "";
+    let lookHold = { mode: "", at: 0, x: 0.6 };
+    let lastPointerAt = 0;
+    const spaceTarget = { x: 0, y: 0 };
+
+    function paintLook(name) {
+      if (lookName === name) return;
+      lookName = name;
+      const look = looks[name] || looks.listening;
+      veraOrb.set({ color: look.color, hot: look.hot, coreColor: look.coreColor, glow: look.glow });
+    }
+
+    function gazeFor(mode, t) {
+      if (lookHold.mode !== mode) {
+        lookHold.mode = mode;
+        lookHold.at = t;
+        lookHold.x = Math.sin(t * 9.1) > 0 ? 0.64 : -0.64;
+      }
+      const u = t - lookHold.at;
+      if (mode === "hearing") return [lookHold.x + Math.sin(u * 1.4) * 0.07, -0.16 + Math.sin(u * 1.7) * 0.05];
+      if (mode === "transcribing") return [-0.42 + Math.sin(u * 2.4) * 0.16, 0.62];
+      if (mode === "thinking") {
+        const glances = [[-0.92, -0.32], [0.78, 0.18], [-0.12, -0.7], [0.58, -0.42], [0.04, 0.16], [-0.66, 0.38]];
+        return glances[Math.floor(u / 1.15) % glances.length];
+      }
+      if (mode === "speaking") return [Math.sin(u * 1.15) * 0.24, -0.28 + Math.sin(u * 0.7) * 0.1];
+      if (mode === "schedule") return [Math.sin(u * 0.85) * 0.95, 0.5];
+      if (mode === "loading") return [Math.sin(u * 0.18) * 0.28, 0.38];
+      if (mode === "error") return [Math.sin(u * 0.55) * 0.5, Math.sin(u * 1.4) * 0.28];
+      if (mode === "reconnecting") return [Math.sin(u * 2.6) * 0.46, Math.cos(u * 2.1) * 0.3];
+      return [Math.sin(t * 0.22) * 0.78, Math.sin(t * 0.15 + 1) * 0.42];
+    }
+
+    function currentLook() {
+      if (!transfer.hidden) return "loading";
+      const name = mood.dataset.mood || "listening";
+      if (name === "reconnecting" || name === "error") return name;
+      const shown = orbState(name);
+      if (shown === "speaking") return "speaking";
+      if (name === "transcribing") return "transcribing";
+      if (shown === "thinking") return "thinking";
+      if (name === "hearing") return "hearing";
+      if (name === "schedule") return "schedule";
+      return "listening";
+    }
+
+    window.addEventListener("pointermove", (event) => {
+      lastPointerAt = performance.now();
+      spaceTarget.x = event.clientX / innerWidth - 0.5;
+      spaceTarget.y = event.clientY / innerHeight - 0.5;
+    }, { passive: true });
+
+    function follow(now) {
+      requestAnimationFrame(follow);
+      const mode = currentLook();
+      paintLook(mode);
+      if (now - lastPointerAt < 2400) return;
+      const aim = gazeFor(mode, now / 1000);
+      veraOrb.pointer[0] = aim[0];
+      veraOrb.pointer[1] = aim[1];
+    }
+    requestAnimationFrame(follow);
+
+    function orbState(next) {
+      if (next === "speaking") return "speaking";
+      if ((next === "listening" || next === "schedule") && performance.now() < speakUntil) return "speaking";
+      if (next === "thinking" || next === "transcribing") return "thinking";
+      return "idle";
+    }
+
+    const log = document.getElementById("log");
+    const trace = document.getElementById("trace");
+    const now = document.getElementById("now");
+    const probe = document.getElementById("probe");
+    const mood = document.getElementById("mood");
+    const temper = document.getElementById("temper");
+    const schedule = document.getElementById("schedule");
+    const caption = document.getElementById("caption");
+    const transfer = document.getElementById("transfer");
+    const transferFill = document.getElementById("transfer-fill");
+    const transferMeta = document.getElementById("transfer-meta");
+    const clock = document.getElementById("clock");
+    const profile = document.getElementById("profile");
+    const sec = document.getElementById("sec");
+    const modelState = document.getElementById("model-state");
+    const modelSlot = document.getElementById("model-slot");
+    const modelName = document.getElementById("model-name");
+    const wakeName = document.getElementById("wake-name");
+    const micState = document.getElementById("mic-state");
+    const checkState = document.getElementById("check-state");
+    const voiceState = document.getElementById("voice-state");
+    const voiceFit = document.getElementById("voice-fit");
+    const liveLine = document.getElementById("live-line");
+    const bezelNote = document.getElementById("bezel-note");
+    const shipFigure = document.getElementById("ship-figure");
+    const cpuRead = document.getElementById("cpu-read");
+    const cpuFill = document.getElementById("cpu-fill");
+    const pwrRead = document.getElementById("pwr-read");
+    const pwrFill = document.getElementById("pwr-fill");
+    const slotMic = document.getElementById("slot-mic");
+    const slotModel = document.getElementById("slot-model");
+    const slotChecks = document.getElementById("slot-checks");
+    const slotVoice = document.getElementById("slot-voice");
+    let transferring = false;
+    let lastHeard = "";
+    const seen = new Set();
+    const labels = {
+      listening: "listening",
+      hearing: "hearing someone",
+      transcribing: "writing it down",
+      thinking: "thinking",
+      speaking: "speaking",
+      schedule: "checking the day"
+    };
+
+    function tickClock() {
+      clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+
+    function moodOf(text) {
+      const head = text.split("  ")[0].trim().toLowerCase();
+      const known = ["listening", "hearing", "transcribing", "thinking", "speaking", "schedule"];
+      if (known.includes(head)) return head;
+      if (head === "heard") return "thinking";
+      if (head === "ignored" || head === "started" || head === "stopped") return "listening";
+      return "";
+    }
+
+    function paintSec(state) {
+      const table = {
+        ready: ["1.0", "sec-high"],
+        loading: ["0.4", "sec-mid"],
+        starting: ["0.4", "sec-mid"],
+        unavailable: ["-1.0", "sec-low"]
+      };
+      const pair = table[state] || ["0.4", "sec-mid"];
+      sec.textContent = pair[0];
+      sec.className = pair[1];
+      bezelNote.textContent = (profile.textContent && profile.textContent !== "—" ? profile.textContent + " · " : "") + pair[0];
+    }
+
+    function setModelState(state) {
+      modelState.textContent = state;
+      modelSlot.textContent = state;
+      paintSec(state);
+      paintSlots();
+    }
+
+    function paintSlots() {
+      const mic = micState.textContent.toLowerCase();
+      slotMic.classList.toggle("on", mic === "open");
+      slotMic.classList.toggle("bad", mic === "unavailable");
+      slotMic.title = "Microphone " + micState.textContent;
+      const state = modelState.textContent.toLowerCase();
+      slotModel.classList.toggle("on", state === "ready");
+      slotModel.classList.toggle("warn", state === "loading" || state === "starting");
+      slotModel.classList.toggle("bad", state === "unavailable");
+      slotModel.title = modelName.textContent;
+      const due = statusChecks.some((check) => check.state === "due");
+      slotChecks.classList.toggle("alert", due);
+      slotChecks.classList.toggle("on", !due && checkState.textContent !== "—" && checkState.textContent !== "none");
+      slotChecks.title = statusChecks.map((check) => check.state + " " + check.name).join(", ");
+      slotVoice.classList.toggle("on", voiceState.textContent !== "—");
+      slotVoice.title = voiceState.textContent;
+    }
+
+    const clipsBox = document.getElementById("clips");
+    let savedSpeech = [];
+    let player = null;
+    let playingId = "";
+
+    function paintClips() {
+      clipsBox.replaceChildren();
+      if (!savedSpeech.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "No saved speech.";
+        clipsBox.append(empty);
+        return;
+      }
+      savedSpeech.slice(0, 10).forEach((clip) => {
+        const row = document.createElement("div");
+        row.className = "clip" + (playingId === clip.id ? " playing" : "");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = playingId === clip.id ? "stop" : "play";
+        button.setAttribute("aria-label", (playingId === clip.id ? "Stop" : "Replay") + " " + (clip.text || "speech"));
+        button.addEventListener("click", () => replay(clip));
+        const time = document.createElement("time");
+        time.textContent = clip.time || "";
+        const text = document.createElement("span");
+        text.textContent = clip.text || "";
+        text.title = clip.text || "";
+        row.append(button, time, text);
+        clipsBox.append(row);
+      });
+    }
+
+    function rememberClip(clip) {
+      if (!clip || !clip.id) return;
+      savedSpeech = [clip, ...savedSpeech.filter((item) => item.id !== clip.id)].slice(0, 10);
+      paintClips();
+    }
+
+    function replay(clip) {
+      if (playingId === clip.id && player) {
+        player.pause();
+        playingId = "";
+        player = null;
+        paintClips();
+        return;
+      }
+      if (player) player.pause();
+      player = new Audio("/speech/" + encodeURIComponent(clip.id));
+      playingId = clip.id;
+      player.onended = () => {
+        if (playingId !== clip.id) return;
+        playingId = "";
+        paintClips();
+      };
+      player.play().then(() => paintClips()).catch(() => {
+        playingId = "";
+        paintClips();
+      });
+      paintClips();
+    }
+
+    function loadClips() {
+      fetch("/speech")
+        .then((response) => response.json())
+        .then((rows) => {
+          if (!Array.isArray(rows)) return;
+          const seen = new Set(rows.map((item) => item.id));
+          const extra = savedSpeech.filter((item) => item.id && !seen.has(item.id));
+          savedSpeech = [...extra, ...rows].slice(0, 10);
+          paintClips();
+        })
+        .catch(() => paintClips());
+    }
+
+    function addMessage(who, event) {
+      const line = document.createElement("p");
+      line.className = "chat " + who;
+      const time = document.createElement("time");
+      time.textContent = event.time;
+      const name = document.createElement("b");
+      name.textContent = who === "vera" ? "Vera" : "You";
+      const body = document.createElement("span");
+      body.textContent = "> " + event.text;
+      line.append(time, name, body);
+      log.append(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function rowTone(text) {
+      if (/error|not available|unavailable/i.test(text)) return "hostile";
+      if (/^schedule\b/i.test(text)) return "neutral";
+      if (/microphone open|listening|started/i.test(text)) return "friendly";
+      return "system";
+    }
+
+    function pushTrace(event) {
+      const parts = String(event.text || "").split(/\s{2,}/);
+      const type = (parts[0] || "note").trim();
+      const detail = (parts.length > 1 ? parts.slice(1).join(" ") : parts[0] || "").trim();
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "row " + rowTone(event.text || "");
+      ["time", "type", "detail"].forEach((key, index) => {
+        const cell = document.createElement("span");
+        cell.textContent = [event.time, type, detail][index];
+        row.append(cell);
+      });
+      row.addEventListener("click", () => {
+        trace.querySelectorAll(".row.selected").forEach((item) => item.classList.remove("selected"));
+        row.classList.add("selected");
+      });
+      trace.prepend(row);
+      while (trace.children.length > 8) trace.lastElementChild.remove();
+      if (!trace.querySelector(".row.selected")) row.classList.add("selected");
+    }
+
+    function paintHits(hits) {
+      probe.replaceChildren();
+      if (!hits || !hits.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "No signatures.";
+        probe.append(empty);
+        paintHeard();
+        return;
+      }
+      hits.forEach((hit) => {
+        const row = document.createElement("div");
+        row.className = "hit";
+        const meter = document.createElement("span");
+        meter.className = "sig";
+        const fill = document.createElement("i");
+        fill.style.width = Math.max(0, Math.min(100, Number(hit.strength) || 0)) + "%";
+        meter.append(fill);
+        const name = document.createElement("b");
+        name.textContent = hit.name || hit.kind || "hit";
+        const detail = document.createElement("em");
+        detail.textContent = hit.detail || "";
+        row.append(meter, name, detail);
+        probe.append(row);
+      });
+      paintHeard();
+    }
+
+    function paintHeard() {
+      const old = probe.querySelector(".hit.heard");
+      if (old) old.remove();
+      if (!lastHeard) return;
+      const empty = probe.querySelector(".empty");
+      if (empty) empty.remove();
+      const row = document.createElement("div");
+      row.className = "hit heard";
+      const meter = document.createElement("span");
+      meter.className = "sig";
+      const fill = document.createElement("i");
+      fill.style.width = "100%";
+      meter.append(fill);
+      const name = document.createElement("b");
+      name.textContent = "heard";
+      const detail = document.createElement("em");
+      detail.textContent = lastHeard;
+      row.append(meter, name, detail);
+      probe.prepend(row);
+    }
+
+    function paintRoute(checks) {
+      statusChecks = checks || [];
+      hasRoute = true;
+      schedule.replaceChildren();
+      if (!statusChecks.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "No gates on the route.";
+        schedule.append(empty);
+        checkState.textContent = "none";
+        paintSlots();
+        return;
+      }
+      const due = statusChecks.filter((check) => check.state === "due");
+      checkState.textContent = due.length ? due.length + " due" : statusChecks.length + " wait";
+      const list = document.createElement("div");
+      list.className = "gates";
+      statusChecks.forEach((check, index) => {
+        const row = document.createElement("div");
+        row.className = "gate " + (check.state || "waiting") + (index === 0 ? " next" : "");
+        const mark = document.createElement("i");
+        const name = document.createElement("b");
+        name.textContent = check.name;
+        const when = document.createElement("span");
+        when.textContent = check.when || check.state || "";
+        row.append(mark, name, when);
+        list.append(row);
+      });
+      schedule.append(list);
+      paintSlots();
+    }
+
+    function showProgress(event) {
+      const detail = event.text.replace(/^[a-z]+\s+/, "");
+      const match = detail.match(/^(Downloading the model|Saving the model|Loading the model into memory)(?:,\s*(\d+)%)?(?:,\s*(.*))?$/i);
+      if (!match) return false;
+      transferring = true;
+      transfer.hidden = false;
+      const percent = match[2] ? Number(match[2]) : null;
+      transfer.dataset.state = percent === null ? "wait" : "known";
+      transferFill.style.width = (percent === null ? 0 : percent) + "%";
+      caption.textContent = match[1];
+      const amount = match[3] ? match[3].replace(/,\s*/, " · ") : "";
+      transferMeta.textContent = percent === null ? "" : percent + "%" + (amount ? "  ·  " + amount : "");
+      now.textContent = transferMeta.textContent || match[1];
+      return true;
+    }
+
+    function hideProgress(nextCaption) {
+      transferring = false;
+      transfer.hidden = true;
+      transfer.dataset.state = "";
+      transferFill.style.width = "0";
+      transferMeta.textContent = "";
+      caption.textContent = nextCaption;
+      now.textContent = "";
+    }
+
+    function checkBrief(body) {
+      if (/no checks/i.test(body)) return "none";
+      const due = body.match(/\bdue\s+([^,]+)/i);
+      if (due) return due[1].trim();
+      const waiting = body.match(/\bwaiting\s+([^,]+)/i);
+      if (waiting) return waiting[1].trim();
+      const reminders = body.match(/\d+ reminders?/i);
+      if (reminders) return reminders[0];
+      return body;
+    }
+
+    function applyStatus(text) {
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (error) {
+        return;
+      }
+      if (data.profile) profile.textContent = data.profile;
+      if (data.model) {
+        modelName.textContent = data.model;
+        shipFigure.textContent = data.model;
+      }
+      if (data.model_state) setModelState(data.model_state);
+      if (data.sec) {
+        sec.textContent = data.sec;
+        sec.className = data.sec === "1.0" ? "sec-high" : data.sec === "-1.0" ? "sec-low" : "sec-mid";
+        bezelNote.textContent = (data.profile || "") + " · " + data.sec;
+      }
+      if (data.voice) {
+        voiceState.textContent = data.voice;
+        voiceFit.textContent = data.voice;
+      }
+      if (data.wake) wakeName.textContent = data.wake;
+      if (data.temper) temper.textContent = data.temper;
+      if (data.persona) paintTraits(data.persona);
+      if (data.context) {
+        const ctx = Number(data.context);
+        const used = Number(data.input_budget || 0);
+        const reply = Number(data.reply_budget || 0);
+        cpuRead.textContent = used + " / " + ctx;
+        pwrRead.textContent = reply + " / " + ctx;
+        cpuFill.style.width = Math.round((used / ctx) * 100) + "%";
+        pwrFill.style.width = Math.round((reply / ctx) * 100) + "%";
+      }
+      if (Array.isArray(data.checks)) paintRoute(data.checks);
+      if (Array.isArray(data.hits)) paintHits(data.hits);
+      paintSlots();
+    }
+
+    function readSignals(event) {
+      if (event.kind === "status") {
+        applyStatus(event.text);
+        return true;
+      }
+      const text = event.text || "";
+      if (/microphone open/i.test(text)) micState.textContent = "open";
+      else if (/microphone/i.test(text) && /unavailable|not installed/i.test(text)) micState.textContent = "unavailable";
+      if (/model is ready/i.test(text)) setModelState("ready");
+      else if (/model is not available/i.test(text)) setModelState("unavailable");
+      else if (/Downloading the model|Loading the model|Saving the model/i.test(text)) setModelState("loading");
+      if (/^schedule\b/i.test(text)) {
+        if (!hasRoute) checkState.textContent = checkBrief(text.replace(/^schedule\s+/i, ""));
+      } else if (event.kind === "activity") {
+        const detail = text.replace(/^[a-z]+\s+/i, "");
+        if (detail) liveLine.textContent = detail;
+        const heard = /^transcribing\s{2,}([\s\S]+)$/i.exec(text);
+        if (heard && heard[1].trim()) {
+          lastHeard = heard[1].trim();
+          paintHeard();
+        }
+      }
+      paintSlots();
+      return false;
+    }
+
+    function apply(event) {
+      if (seen.has(event.id)) return;
+      seen.add(event.id);
+      if (readSignals(event)) return;
+      if (event.kind === "user") {
+        addMessage("you", event);
+        return;
+      }
+      if (event.kind === "speech") {
+        try {
+          rememberClip(JSON.parse(event.text));
+        } catch (error) {
+          now.textContent = "A saved reply arrived that Vera could not read.";
+        }
+        return;
+      }
+      if (event.kind === "reply") {
+        addMessage("vera", event);
+        if (transferring) return;
+        caption.textContent = event.text;
+        mood.textContent = labels.speaking;
+        mood.dataset.mood = "speaking";
+        speakUntil = performance.now() + Math.min(14000, 2200 + event.text.length * 42);
+        veraOrb.setState("speaking");
+        return;
+      }
+      const next = moodOf(event.text);
+      const scheduleNote = next === "schedule" || event.text.toLowerCase().startsWith("schedule");
+      if (next && !scheduleNote && !transferring) {
+        mood.textContent = labels[next] || next;
+        mood.dataset.mood = next;
+        veraOrb.setState(orbState(next));
+      }
+      if (showProgress(event)) {
+        mood.textContent = labels.thinking;
+        mood.dataset.mood = "thinking";
+        veraOrb.setState("thinking");
+        pushTrace(event);
+        return;
+      }
+      if (/model is ready/i.test(event.text)) {
+        hideProgress("Vera is listening.");
+        mood.textContent = labels.listening;
+        mood.dataset.mood = "listening";
+        veraOrb.setState(orbState("listening"));
+        pushTrace(event);
+        return;
+      }
+      if (/model is not available|still loading the model/i.test(event.text)) {
+        const detail = event.text.replace(/^[a-z]+\s+/, "");
+        hideProgress(detail);
+        mood.textContent = "needs a moment";
+        mood.dataset.mood = "error";
+        pushTrace(event);
+        return;
+      }
+      if (transferring) {
+        if (scheduleNote && !hasRoute) schedule.textContent = event.text.replace(/^schedule\s+/i, "");
+        return;
+      }
+      if (scheduleNote) {
+        const body = event.text.replace(/^schedule\s+/i, "");
+        if (!hasRoute) schedule.textContent = body;
+        const working = /\bdue\b|\berror\b|\d+ reminders?|\d+ jobs?/i.test(body);
+        if (working) {
+          mood.textContent = labels.schedule;
+          mood.dataset.mood = "schedule";
+          veraOrb.setState(orbState("schedule"));
+          pushTrace(event);
+          return;
+        }
+        if (mood.dataset.mood === "schedule") {
+          mood.textContent = labels.listening;
+          mood.dataset.mood = "listening";
+          veraOrb.setState(orbState("listening"));
+        }
+        return;
+      }
+      pushTrace(event);
+    }
+
+    function connect() {
+      const source = new EventSource("/events");
+      source.onmessage = (message) => {
+        try {
+          apply(JSON.parse(message.data));
+        } catch (error) {
+          now.textContent = "A note arrived that Vera could not read.";
+        }
+      };
+      source.onerror = () => {
+        source.close();
+        mood.textContent = "reconnecting";
+        mood.dataset.mood = "reconnecting";
+        setTimeout(connect, 1000);
+      };
+    }
+    connect();
+    loadClips();
+
+    const traits = document.getElementById("traits");
+    let traitTimer = 0;
+
+    function paintTraits(persona) {
+      traits.querySelectorAll("[data-trait]").forEach((input) => {
+        if (document.activeElement === input) return;
+        const value = persona[input.dataset.trait];
+        if (value == null) return;
+        input.value = String(value);
+        input.nextElementSibling.textContent = String(value);
+      });
+    }
+
+    function sendTraits() {
+      const body = {};
+      traits.querySelectorAll("[data-trait]").forEach((input) => {
+        body[input.dataset.trait] = Number(input.value);
+      });
+      fetch("/persona", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }).then((response) => response.json()).then((saved) => {
+        if (saved && saved.humor != null) paintTraits(saved);
+      }).catch(() => {
+        now.textContent = "The window could not save her personality.";
+      });
+    }
+
+    traits.addEventListener("input", (event) => {
+      const input = event.target;
+      if (!input.dataset || !input.dataset.trait) return;
+      input.nextElementSibling.textContent = input.value;
+      clearTimeout(traitTimer);
+      traitTimer = setTimeout(sendTraits, 180);
+    });
+
+    document.getElementById("composer").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("prompt");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      fetch("/say", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text })
+      }).catch(() => {
+        now.textContent = "The window could not reach Vera.";
+      });
+    });
+
+    document.querySelectorAll(".win-toggle").forEach((button) => {
+      button.addEventListener("click", () => {
+        const win = button.closest(".window");
+        if (win.dataset.suppress === "1") {
+          win.dataset.suppress = "";
+          return;
+        }
+        const closed = win.classList.toggle("collapsed");
+        button.setAttribute("aria-expanded", String(!closed));
+        if (win.classList.contains("floating")) {
+          if (closed) {
+            win.dataset.openHeight = String(win.offsetHeight);
+            win.style.height = "22px";
+          } else {
+            win.style.height = (win.dataset.openHeight || "220") + "px";
+          }
+          saveWindows();
+          return;
+        }
+        if (win.id === "overview") {
+          document.documentElement.style.setProperty("--dock", closed ? "40px" : "188px");
+        }
+      });
+    });
+
+    const windowKey = "vera-window-layout";
+    let windowLayer = 20;
+
+    function readWindowLayout() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(windowKey) || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function saveWindows() {
+      const layout = {};
+      document.querySelectorAll(".window.floating").forEach((win) => {
+        layout[win.dataset.window] = {
+          x: parseFloat(win.style.left) || 0,
+          y: parseFloat(win.style.top) || 0,
+          w: win.offsetWidth,
+          h: Number(win.dataset.openHeight) || win.offsetHeight,
+          collapsed: win.classList.contains("collapsed")
+        };
+      });
+      localStorage.setItem(windowKey, JSON.stringify(layout));
+    }
+
+    function clampWindow(box, collapsed) {
+      const w = Math.min(window.innerWidth - 16, Math.max(160, box.w));
+      const h = collapsed ? 22 : Math.min(window.innerHeight - 16, Math.max(22, box.h));
+      return {
+        x: Math.min(Math.max(8, box.x), Math.max(8, window.innerWidth - w - 8)),
+        y: Math.min(Math.max(8, box.y), Math.max(8, window.innerHeight - h - 8)),
+        w: w,
+        h: h
+      };
+    }
+
+    function applyWindow(win, box) {
+      const closed = Boolean(box.collapsed);
+      const next = clampWindow(box, closed);
+      win.style.left = next.x + "px";
+      win.style.top = next.y + "px";
+      win.style.width = next.w + "px";
+      win.style.height = next.h + "px";
+      win.style.margin = "0";
+      win.dataset.openHeight = String(closed ? Math.max(88, box.h) : next.h);
+      win.classList.toggle("collapsed", closed);
+      const button = win.querySelector(".win-toggle");
+      if (button) button.setAttribute("aria-expanded", String(!closed));
+    }
+
+    function raiseWindow(win) {
+      windowLayer += 1;
+      win.style.zIndex = String(windowLayer);
+    }
+
+    function trackPointer(target, win, event, onMove) {
+      try {
+        target.setPointerCapture(event.pointerId);
+      } catch (error) {
+        /* Capture is unavailable for some programmatic events. */
+      }
+      target.addEventListener("pointermove", onMove);
+      function finish() {
+        target.removeEventListener("pointermove", onMove);
+        target.removeEventListener("pointerup", finish);
+        target.removeEventListener("pointercancel", finish);
+        win.classList.remove("dragging");
+        saveWindows();
+      }
+      target.addEventListener("pointerup", finish);
+      target.addEventListener("pointercancel", finish);
+    }
+
+    function dragWindow(win, event) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      raiseWindow(win);
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const originX = parseFloat(win.style.left) || 0;
+      const originY = parseFloat(win.style.top) || 0;
+      let moved = false;
+      win.classList.add("dragging");
+      trackPointer(event.currentTarget, win, event, (move) => {
+        const dx = move.clientX - startX;
+        const dy = move.clientY - startY;
+        if (Math.abs(dx) + Math.abs(dy) < 4) return;
+        moved = true;
+        const next = clampWindow({
+          x: originX + dx,
+          y: originY + dy,
+          w: win.offsetWidth,
+          h: Number(win.dataset.openHeight) || win.offsetHeight
+        }, win.classList.contains("collapsed"));
+        win.style.left = next.x + "px";
+        win.style.top = next.y + "px";
+      });
+      event.currentTarget.addEventListener("pointerup", () => {
+        if (moved) win.dataset.suppress = "1";
+      }, { once: true });
+    }
+
+    function resizeWindow(win, edge, event) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      raiseWindow(win);
+      if (win.classList.contains("collapsed")) {
+        win.classList.remove("collapsed");
+        const button = win.querySelector(".win-toggle");
+        if (button) button.setAttribute("aria-expanded", "true");
+      }
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const box = {
+        x: parseFloat(win.style.left) || 0,
+        y: parseFloat(win.style.top) || 0,
+        w: win.offsetWidth,
+        h: win.offsetHeight
+      };
+      win.classList.add("dragging");
+      trackPointer(event.currentTarget, win, event, (move) => {
+        const dx = move.clientX - startX;
+        const dy = move.clientY - startY;
+        let next = { x: box.x, y: box.y, w: box.w, h: box.h };
+        if (edge.includes("e")) next.w = box.w + dx;
+        if (edge.includes("s")) next.h = box.h + dy;
+        if (edge.includes("w")) {
+          next.w = box.w - dx;
+          next.x = box.x + dx;
+        }
+        if (edge.includes("n")) {
+          next.h = box.h - dy;
+          next.y = box.y + dy;
+        }
+        next.w = Math.max(200, next.w);
+        next.h = Math.max(88, next.h);
+        next = clampWindow(next, false);
+        if (edge.includes("w")) next.x = box.x + (box.w - next.w);
+        if (edge.includes("n")) next.y = box.y + (box.h - next.h);
+        applyWindow(win, next);
+      });
+    }
+
+    function setupWindows() {
+      const saved = readWindowLayout();
+      const windows = [...document.querySelectorAll(".window")];
+      const measured = windows.map((win) => ({ win: win, rect: win.getBoundingClientRect() }));
+      document.body.classList.add("windows-free");
+      measured.forEach(({ win, rect }, index) => {
+        const name = (win.querySelector(".win-toggle")?.textContent || "window").trim();
+        win.dataset.window = name;
+        win.classList.add("floating");
+        const stored = saved[name];
+        applyWindow(win, stored && Number.isFinite(stored.x) ? stored : {
+          x: rect.left,
+          y: rect.top,
+          w: rect.width,
+          h: rect.height
+        });
+        win.style.zIndex = String(12 + index);
+        const header = win.querySelector("header");
+        if (header) header.addEventListener("pointerdown", (event) => dragWindow(win, event));
+        ["n", "s", "e", "w", "ne", "nw", "se", "sw"].forEach((edge) => {
+          const grip = document.createElement("i");
+          grip.className = "grip";
+          grip.dataset.edge = edge;
+          if (edge === "se") {
+            grip.setAttribute("role", "button");
+            grip.setAttribute("aria-label", "Resize " + name);
+          } else grip.setAttribute("aria-hidden", "true");
+          win.append(grip);
+          grip.addEventListener("pointerdown", (event) => resizeWindow(win, edge, event));
+        });
+      });
+      window.addEventListener("resize", () => {
+        document.querySelectorAll(".window.floating").forEach((win) => {
+          applyWindow(win, {
+            x: parseFloat(win.style.left) || 0,
+            y: parseFloat(win.style.top) || 0,
+            w: win.offsetWidth,
+            h: Number(win.dataset.openHeight) || win.offsetHeight,
+            collapsed: win.classList.contains("collapsed")
+          });
+        });
+        saveWindows();
+      });
+    }
+    setupWindows();
+
+    function field(canvas, count, depth, speed, alpha) {
+      const stars = [];
+      for (let i = 0; i < count; i += 1) {
+        stars.push({
+          x: Math.random(),
+          y: Math.random(),
+          depth: depth,
+          speed: speed * (0.65 + Math.random() * 0.7),
+          alpha: alpha * (0.45 + Math.random() * 0.55),
+          phase: Math.random() * Math.PI * 2,
+          bright: Math.random() < 0.07 ? 0.82 + Math.random() * 0.18 : Math.random() * 0.22
+        });
+      }
+      return { canvas, stars };
+    }
+
+    function startSpace() {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const layers = [
+        field(document.getElementById("space"), 640, 0.14, 2.2, 0.7),
+        field(document.getElementById("space"), 280, 0.4, 6.5, 0.9),
+        field(document.getElementById("dust"), 70, 1, 14, 0.45)
+      ];
+      const clouds = [
+        {
+          x: 0.28, y: 0.38, r: 0.36, depth: 0.22, color: [86, 150, 230], alpha: 0.5, drift: 0.002,
+          lobes: [
+            { ox: 0.0, oy: 0.0, angle: -0.55, sx: 1.15, sy: 0.7, scale: 0.62, alpha: 0.88 },
+            { ox: 0.16, oy: -0.02, angle: 0.35, sx: 1.35, sy: 0.38, scale: 0.42, alpha: 0.72 },
+            { ox: -0.14, oy: 0.1, angle: -1.25, sx: 0.42, sy: 1.25, scale: 0.4, alpha: 0.66 },
+            { ox: 0.04, oy: 0.16, angle: 0.1, sx: 0.95, sy: 0.36, scale: 0.34, alpha: 0.54 },
+            { ox: -0.05, oy: -0.14, angle: 0.95, sx: 0.7, sy: 0.32, scale: 0.36, alpha: 0.5 },
+            { ox: 0.18, oy: 0.1, angle: -0.15, sx: 0.36, sy: 0.9, scale: 0.3, alpha: 0.46 }
+          ]
+        },
+        {
+          x: 0.68, y: 0.58, r: 0.34, depth: 0.34, color: [168, 96, 214], alpha: 0.48, drift: 0.0026,
+          lobes: [
+            { ox: 0.02, oy: 0.0, angle: 0.85, sx: 0.62, sy: 1.2, scale: 0.6, alpha: 0.88 },
+            { ox: -0.15, oy: 0.06, angle: 0.2, sx: 1.3, sy: 0.4, scale: 0.44, alpha: 0.7 },
+            { ox: 0.12, oy: -0.1, angle: -0.75, sx: 0.85, sy: 0.34, scale: 0.38, alpha: 0.58 },
+            { ox: -0.04, oy: -0.15, angle: 1.35, sx: 0.4, sy: 1.05, scale: 0.32, alpha: 0.52 },
+            { ox: 0.14, oy: 0.12, angle: -0.3, sx: 1.05, sy: 0.32, scale: 0.3, alpha: 0.46 },
+            { ox: -0.12, oy: -0.08, angle: 0.55, sx: 0.48, sy: 0.85, scale: 0.28, alpha: 0.42 }
+          ]
+        }
+      ];
+      const bloom = document.createElement("canvas");
+      const contexts = new Map();
+      const parallax = { x: 0, y: 0 };
+      let last = performance.now();
+
+      function stageBox() {
+        const stage = document.getElementById("stage").getBoundingClientRect();
+        return {
+          left: stage.left,
+          top: stage.top,
+          width: Math.max(1, Math.min(stage.width, window.innerWidth)),
+          height: Math.max(1, Math.min(stage.height, window.innerHeight))
+        };
+      }
+
+      function prep(canvas) {
+        const box = stageBox();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const width = box.width;
+        const height = box.height;
+        canvas.style.left = box.left + "px";
+        canvas.style.top = box.top + "px";
+        canvas.style.right = "auto";
+        canvas.style.bottom = "auto";
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        const bufferW = Math.max(1, Math.min(4096, Math.round(width * dpr)));
+        const bufferH = Math.max(1, Math.min(4096, Math.round(height * dpr)));
+        if (canvas.width !== bufferW || canvas.height !== bufferH) {
+          canvas.width = bufferW;
+          canvas.height = bufferH;
+        }
+        const ctx = canvas.getContext("2d", { alpha: true });
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (canvas.id === "space") {
+          ctx.fillStyle = "#020308";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        contexts.set(canvas, { ctx, width, height, px: 1 / dpr });
+        return contexts.get(canvas);
+      }
+
+      function frame(time) {
+        requestAnimationFrame(frame);
+        const dt = Math.min(0.05, (time - last) / 1000);
+        last = time;
+        const motion = reduce ? 0.12 : 1;
+        parallax.x += (spaceTarget.x - parallax.x) * 0.04;
+        parallax.y += (spaceTarget.y - parallax.y) * 0.04;
+        const views = new Map();
+        const placedByCanvas = new Map();
+        layers.forEach((layer) => {
+          if (!views.has(layer.canvas)) views.set(layer.canvas, prep(layer.canvas));
+          const view = views.get(layer.canvas);
+          const placed = placedByCanvas.get(layer.canvas) || [];
+          layer.stars.forEach((star) => {
+            star.x = (star.x - (star.speed * dt * motion) / Math.max(view.width, 1)) % 1;
+            if (star.x < 0) star.x += 1;
+            const x = ((star.x * view.width) + parallax.x * star.depth * 26 + view.width) % view.width;
+            const y = ((star.y * view.height) + parallax.y * star.depth * 16 + Math.sin(time * 0.00015 + star.phase) * star.depth * 6 + view.height) % view.height;
+            const twinkle = 0.78 + 0.22 * Math.sin(time * 0.002 * (1 + star.depth) + star.phase);
+            placed.push({ x, y, star, gain: star.alpha * twinkle });
+          });
+          placedByCanvas.set(layer.canvas, placed);
+        });
+        views.forEach((view, canvas) => {
+          const placed = placedByCanvas.get(canvas) || [];
+          if (canvas.id === "space") {
+            clouds.forEach((cloud) => {
+              cloud.x = (cloud.x + cloud.drift * dt * motion) % 1;
+              const cx = ((cloud.x * view.width) + parallax.x * cloud.depth * 36 + view.width) % view.width;
+              const cy = cloud.y * view.height + parallax.y * cloud.depth * 20 + Math.sin(time * 0.00008 + cloud.depth) * 10;
+              const radius = cloud.r * Math.min(view.width, view.height);
+              const rgb = cloud.color.join(",");
+              cloud.lobes.forEach((lobe) => {
+                const sway = Math.sin(time * 0.00011 + lobe.angle) * 0.02;
+                const stretch = 1 + Math.sin(time * 0.00009 + lobe.ox) * 0.06;
+                view.ctx.save();
+                view.ctx.translate(cx + (lobe.ox + sway) * radius, cy + lobe.oy * radius);
+                view.ctx.rotate(lobe.angle + sway);
+                view.ctx.scale(lobe.sx * stretch, lobe.sy);
+                const reach = radius * lobe.scale;
+                const wash = view.ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+                const strength = cloud.alpha * lobe.alpha;
+                wash.addColorStop(0, "rgba(" + rgb + "," + strength + ")");
+                wash.addColorStop(0.42, "rgba(" + rgb + "," + (strength * 0.42) + ")");
+                wash.addColorStop(1, "rgba(" + rgb + ",0)");
+                view.ctx.fillStyle = wash;
+                view.ctx.beginPath();
+                view.ctx.arc(0, 0, reach, 0, Math.PI * 2);
+                view.ctx.fill();
+                view.ctx.restore();
+              });
+            });
+            paintBloom(view, placed);
+          }
+          view.ctx.globalCompositeOperation = "source-over";
+          view.ctx.filter = "none";
+          view.ctx.globalAlpha = 1;
+          placed.forEach((dot) => {
+            const x = Math.round(dot.x / view.px) * view.px;
+            const y = Math.round(dot.y / view.px) * view.px;
+            const hot = dot.star.bright > 0.75;
+            view.ctx.fillStyle = hot
+              ? "rgb(255,255,255)"
+              : "rgba(214,224,236," + Math.min(0.62, dot.gain * (0.28 + dot.star.bright)) + ")";
+            view.ctx.fillRect(x, y, view.px, view.px);
+          });
+        });
+        const view = contexts.get(document.getElementById("space"));
+        if (view) {
+          const fade = view.ctx.createRadialGradient(
+            view.width * 0.5, view.height * 0.46, view.height * 0.42,
+            view.width * 0.5, view.height * 0.46, view.height * 0.78
+          );
+          fade.addColorStop(0, "rgba(2,3,8,0)");
+          fade.addColorStop(1, "rgba(2,3,8,0.28)");
+          view.ctx.globalCompositeOperation = "source-over";
+          view.ctx.filter = "none";
+          view.ctx.fillStyle = fade;
+          view.ctx.fillRect(0, 0, view.width, view.height);
+        }
+      }
+
+      function paintBloom(view, placed) {
+        const w = Math.max(2, Math.round(view.width));
+        const h = Math.max(2, Math.round(view.height));
+        if (bloom.width !== w || bloom.height !== h) {
+          bloom.width = w;
+          bloom.height = h;
+        }
+        const ctx = bloom.getContext("2d", { alpha: true });
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalCompositeOperation = "lighter";
+        placed.forEach((dot) => {
+          if (dot.star.bright < 0.75) return;
+          const x = Math.round(dot.x);
+          const y = Math.round(dot.y);
+          ctx.fillStyle = "rgba(255,255,255," + Math.min(1, dot.gain * (0.8 + dot.star.bright * 2.4)) + ")";
+          ctx.fillRect(x, y, 1, 1);
+        });
+        view.ctx.save();
+        view.ctx.globalCompositeOperation = "lighter";
+        view.ctx.filter = "blur(1px)";
+        view.ctx.drawImage(bloom, 0, 0, view.width, view.height);
+        view.ctx.filter = "blur(2px)";
+        view.ctx.globalAlpha = 0.55;
+        view.ctx.drawImage(bloom, 0, 0, view.width, view.height);
+        view.ctx.restore();
+      }
+      requestAnimationFrame(frame);
+    }
+    startSpace();
+  </script>
+</body>
+</html>
