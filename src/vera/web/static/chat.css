@@ -114,11 +114,12 @@ body.chat-page #sky {
 }
 
 .bubble {
-  width: min(100%, 520px);
+  width: min(100%, 640px);
   margin: 0 0 12px;
 }
 
 .bubble.user {
+  width: min(100%, 520px);
   margin-left: auto;
 }
 
@@ -131,22 +132,88 @@ body.chat-page #sky {
   color: var(--ice-dim);
 }
 
-.bubble p {
+.bubble .body {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid rgba(126, 182, 214, 0.28);
   background: rgba(6, 10, 14, 0.82);
   color: var(--hot);
   font: 400 14px/1.45 "Share Tech Mono", ui-monospace, monospace;
+}
+
+.bubble.user .body {
+  border-color: rgba(110, 182, 255, 0.45);
   white-space: pre-wrap;
 }
 
-.bubble.user p {
-  border-color: rgba(110, 182, 255, 0.45);
+.bubble.vera .body {
+  border-color: rgba(227, 154, 69, 0.4);
 }
 
-.bubble.vera p {
-  border-color: rgba(227, 154, 69, 0.4);
+.bubble .body p,
+.bubble .body ul,
+.bubble .body ol,
+.bubble .body pre,
+.bubble .body blockquote,
+.bubble .body h1,
+.bubble .body h2,
+.bubble .body h3 {
+  margin: 0 0 8px;
+}
+
+.bubble .body :last-child {
+  margin-bottom: 0;
+}
+
+.bubble .body h1,
+.bubble .body h2,
+.bubble .body h3 {
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ember);
+}
+
+.bubble .body h1 { font-size: 16px; }
+.bubble .body h2 { font-size: 15px; }
+.bubble .body h3 { font-size: 14px; }
+
+.bubble .body ul,
+.bubble .body ol {
+  padding-left: 18px;
+}
+
+.bubble .body a {
+  color: var(--friendly);
+}
+
+.bubble .body code {
+  padding: 0 3px;
+  background: rgba(126, 182, 214, 0.12);
+}
+
+.bubble .body pre {
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid rgba(126, 182, 214, 0.28);
+  background: rgba(2, 3, 8, 0.65);
+}
+
+.bubble .body pre code {
+  padding: 0;
+  background: none;
+}
+
+.bubble .body blockquote {
+  padding-left: 8px;
+  border-left: 2px solid var(--ice);
+  color: var(--ice);
+}
+
+.bubble .body hr {
+  border: 0;
+  border-top: 1px solid rgba(227, 154, 69, 0.45);
+  margin: 8px 0;
 }
 
 #thread #composer {

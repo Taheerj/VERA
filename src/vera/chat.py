@@ -186,18 +186,23 @@ def _prompt(db, chat_id: int, registry=None) -> list[dict]:
     tools = ""
     if registry is not None:
         tools = (
-            " News, public facts, names, places, products, and events outside this room need search_web. "
-            "A meal, a feeling, a plan, or anything you already know does not. "
+            " You have every tool below. None of them need a microphone. "
+            "Log a meal with log_meal, a weight with log_weight, a reminder with set_reminder, "
+            "and a fact with remember_fact. "
+            "Use the calendar tools for an event, the check tools for a recurring check, "
+            "recall for saved memory, and search_web for news or public facts you do not already have. "
+            "A feeling, or a question you can already answer, does not need a tool. "
             "When they ask you to save the answer, call write_markdown with the full markdown and a short title, "
             "then tell them the file path. The reply in this chat still has to contain the complete answer. "
             "When you need a tool, reply with only a JSON object of the form "
             '{"tool": "name", "arguments": {}} and no other words. '
-            f"Tools:\n{registry.catalog()}\n"
+            f"Tools:\n{registry.catalog(arguments=True)}\n"
         )
     system = (
         f"{character(mood, levels(db))}{who} "
         "This is a written chat. There is no microphone and nobody else is speaking. "
         "There is no length limit. Write the complete answer in this reply and finish the thought. "
+        "Separate sections with a blank line. Do not draw lines of dashes, equals signs, underscores, or asterisks. "
         f"{tools}"
         f"{known}"
     )

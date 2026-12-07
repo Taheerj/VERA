@@ -89,6 +89,42 @@ def test_an_old_novel_stays_out_of_the_next_prompt(db, embedder):
     assert brain.size < 12000
 
 
+def test_chat_can_call_every_tool_that_is_not_the_microphone(db, embedder, tmp_path):
+    from vera.tools.build import build_registry
+    from vera.tools.registry import ToolContext
+
+    class Peek:
+        ready = True
+
+        def complete(self, messages, max_tokens):
+            self.system = messages[0]["content"]
+            return BrainResult(text="Ok.", tool_calls=[])
+
+    registry = build_registry(ToolContext(db, embedder, tmp_path, tmp_path))
+    brain = Peek()
+    chat_id = db.create_chat()
+    answer(db, embedder, brain, chat_id, "What can you do?", 40, registry)
+    for name in (
+        "log_meal",
+        "correct_food",
+        "log_weight",
+        "set_reminder",
+        "remember_fact",
+        "add_calendar_event",
+        "mark_calendar_event",
+        "add_check",
+        "remove_check",
+        "list_checks",
+        "drop_tool",
+        "recall",
+        "search_web",
+        "start_job",
+        "write_markdown",
+        "write_tool",
+    ):
+        assert name in brain.system
+
+
 def test_she_waits_when_the_model_is_absent(db, embedder):
     chat_id = db.create_chat()
     spoken = answer(db, embedder, None, chat_id, "Are you there?", 40)

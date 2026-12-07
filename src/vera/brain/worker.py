@@ -52,6 +52,44 @@ def _prompt(tokenizer, messages: list[dict]) -> str:
     return _close_thinking(str(rendered))
 
 
+def _rule_line(line: str) -> int:
+    """How many dashes, equals, underscores, or stars a separator line holds."""
+    stripped = line.strip()
+    if not stripped:
+        return 0
+    marks = 0
+    for char in stripped:
+        if char in "-_=*":
+            marks += 1
+        elif char not in " \t":
+            return 0
+    return marks
+
+
+def drop_rules(text: str) -> str:
+    """Remove markdown rules. A long row of dashes was eating the reply."""
+    kept = []
+    for line in text.split("\n"):
+        if _rule_line(line) >= 3:
+            continue
+        kept.append(re.sub(r"([-_=*])\1{11,}", "", line))
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(kept))
+    return cleaned.strip()
+
+
+def stuck_on_a_rule(text: str) -> bool:
+    """True once a separator runs long, or a second rule line starts."""
+    if re.search(r"([-_=*])\1{11,}", text):
+        return True
+    rules = 0
+    for line in text.split("\n"):
+        if _rule_line(line) >= 3:
+            rules += 1
+            if rules >= 2:
+                return True
+    return False
+
+
 def reply_room(max_tokens: int, context_tokens: int, prompt_tokens: int) -> int:
     """A negative budget means she writes until the context window is full."""
     if max_tokens >= 0:
@@ -80,7 +118,7 @@ class Loaded:
             top_k=20,
             repeat_penalty=1.1,
         )
-        return _strip_think(str(result["choices"][0]["message"]["content"] or ""))
+        return drop_rules(_strip_think(str(result["choices"][0]["message"]["content"] or "")))
 
     def _mlx_complete(self, messages: list[dict], max_tokens: int) -> str:
         pieces: list[str] = []
@@ -94,8 +132,8 @@ class Loaded:
             text = _strip_think(text)
             if not text:
                 break
-            pieces.append(text)
-            if max_tokens >= 0 or reason != "length":
+            pieces.append(drop_rules(text))
+            if max_tokens >= 0 or reason != "length" or stuck_on_a_rule(text):
                 break
             working = [
                 *messages,
@@ -125,6 +163,9 @@ def _mlx_generate(model, tokenizer, prompt: str, max_tokens: int) -> tuple[str, 
     ):
         if response.text:
             parts.append(response.text)
+            if stuck_on_a_rule("".join(parts)):
+                reason = "stop"
+                break
         if response.finish_reason:
             reason = response.finish_reason
     return "".join(parts), reason

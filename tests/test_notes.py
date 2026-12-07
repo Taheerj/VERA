@@ -1,5 +1,14 @@
-from vera.brain.worker import reply_room
+from vera.brain.worker import drop_rules, reply_room, stuck_on_a_rule
 from vera.tools.notes import note_filename, write_note
+
+
+def test_a_row_of_dashes_stops_and_is_left_out_of_the_reply():
+    wall = "Hello\n" + ("-" * 40) + "\n\nThere."
+    assert stuck_on_a_rule("Hello\n" + ("-" * 12))
+    assert stuck_on_a_rule("One\n---\nTwo\n---")
+    assert not stuck_on_a_rule("One\n---\nStill writing")
+    assert drop_rules(wall) == "Hello\n\nThere."
+    assert drop_rules("- keep this\n- and this") == "- keep this\n- and this"
 
 
 def test_a_negative_budget_uses_the_rest_of_the_window():

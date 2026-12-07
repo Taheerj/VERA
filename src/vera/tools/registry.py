@@ -46,8 +46,17 @@ class Registry:
         except Exception as exc:
             return {"text": f"{name} failed: {exc}"}
 
-    def catalog(self) -> str:
+    def catalog(self, arguments: bool = False) -> str:
         lines = []
         for tool in self.tools.values():
-            lines.append(f"- {tool.name}: {tool.description}")
+            line = f"- {tool.name}: {tool.description}"
+            if arguments:
+                props = tool.parameters.get("properties") if isinstance(tool.parameters, dict) else None
+                required = tool.parameters.get("required") if isinstance(tool.parameters, dict) else None
+                names = []
+                for key in props or {}:
+                    names.append(key if key in (required or []) else f"{key}?")
+                if names:
+                    line += " Arguments: " + ", ".join(names) + "."
+            lines.append(line)
         return "\n".join(lines)
