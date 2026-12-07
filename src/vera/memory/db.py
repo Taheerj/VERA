@@ -158,6 +158,48 @@ class Database:
             (role, content, now_iso()),
         )
 
+    def create_chat(self, title: str = "New chat") -> int:
+        now = now_iso()
+        return self.execute(
+            "INSERT INTO chats(title, created_at, updated_at) VALUES (?, ?, ?)",
+            (title, now, now),
+        )
+
+    def list_chats(self, limit: int = 50) -> list[sqlite3.Row]:
+        return self.query(
+            "SELECT id, title, created_at, updated_at FROM chats ORDER BY updated_at DESC, id DESC LIMIT ?",
+            (limit,),
+        )
+
+    def get_chat(self, chat_id: int) -> sqlite3.Row | None:
+        rows = self.query(
+            "SELECT id, title, created_at, updated_at FROM chats WHERE id = ?",
+            (chat_id,),
+        )
+        return rows[0] if rows else None
+
+    def chat_messages(self, chat_id: int) -> list[sqlite3.Row]:
+        return self.query(
+            "SELECT id, role, content, created_at FROM chat_messages WHERE chat_id = ? ORDER BY id ASC",
+            (chat_id,),
+        )
+
+    def add_chat_message(self, chat_id: int, role: str, content: str) -> int:
+        now = now_iso()
+        row_id = self.execute(
+            "INSERT INTO chat_messages(chat_id, role, content, created_at) VALUES (?, ?, ?, ?)",
+            (chat_id, role, content, now),
+        )
+        self.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
+        return row_id
+
+    def rename_chat(self, chat_id: int, title: str) -> None:
+        cleaned = " ".join(title.split()).strip() or "New chat"
+        self.execute(
+            "UPDATE chats SET title = ?, updated_at = ? WHERE id = ?",
+            (cleaned, now_iso(), chat_id),
+        )
+
     def recent_turns(self, limit: int = 40, uncompacted_only: bool = False) -> list[sqlite3.Row]:
         if uncompacted_only:
             rows = self.query(

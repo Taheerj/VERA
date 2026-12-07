@@ -40,6 +40,9 @@ dev = [
 
 [project.scripts]
 vera = "vera.__main__:main"
+vera-chat = "vera.chat:main"
+vera-setup = "vera.setup_strata:main"
+vera-reset = "vera.reset:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vera"]

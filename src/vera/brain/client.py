@@ -21,12 +21,15 @@ class BrainClient:
         self._loading = False
         self._stderr = ""
         self._log_thread: threading.Thread | None = None
+        self._strata_model = ""
 
     def close(self) -> None:
         with self.lock:
             self._stop()
 
     def count(self, text: str) -> int | None:
+        if self.config.profile.runtime == "strata":
+            return None
         if not self.ready:
             return None
         try:
@@ -37,6 +40,9 @@ class BrainClient:
         return int(value) if isinstance(value, int) else None
 
     def complete(self, messages: list[dict], max_tokens: int) -> BrainResult:
+        if self.config.profile.runtime == "strata":
+            limit = 4096 if max_tokens < 0 else max_tokens
+            return self._complete_strata(messages, limit)
         if not self.ready:
             if not self._loading:
                 self.ensure()
@@ -48,7 +54,7 @@ class BrainClient:
             try:
                 payload = self._rpc(
                     {"cmd": "complete", "messages": messages, "max_tokens": max_tokens},
-                    timeout=180,
+                    timeout=900 if max_tokens < 0 else 180,
                 )
             except BrainCrash:
                 self._stop()
@@ -65,6 +71,9 @@ class BrainClient:
         self.ensure()
 
     def ensure(self) -> None:
+        if self.config.profile.runtime == "strata":
+            self._ensure_strata()
+            return
         with self.lock:
             if self._loading or (self.proc is not None and self.proc.poll() is None):
                 return
@@ -74,6 +83,36 @@ class BrainClient:
         finally:
             with self.lock:
                 self._loading = False
+
+    def _ensure_strata(self) -> None:
+        from vera.activity import note
+        from vera.brain.strata import choose_model, endpoint, probe
+
+        url = endpoint()
+        ready, error, names = probe(url)
+        self.ready = ready
+        self.error = error
+        if ready:
+            self._strata_model = choose_model(self.config.profile.model, names)
+            note(f"listening  Strata is ready with {self._strata_model}")
+            return
+        note(f"thinking  model is not available. {error}")
+
+    def _complete_strata(self, messages: list[dict], max_tokens: int) -> BrainResult:
+        from vera.brain.strata import complete, endpoint
+
+        if not self.ready:
+            self._ensure_strata()
+        if not self.ready:
+            raise BrainUnavailable(self.error or "Strata is not answering.")
+        text = complete(
+            endpoint(),
+            self._strata_model or self.config.profile.model,
+            messages,
+            max_tokens,
+            timeout=600 if max_tokens > 512 else 180,
+        )
+        return parse_response(text)
 
     def _ensure(self) -> None:
         if self.proc is not None and self.proc.poll() is None:

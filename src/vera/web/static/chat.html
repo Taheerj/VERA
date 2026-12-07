@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VERA chat</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="chat.css">
+</head>
+<body class="chat-page">
+  <div id="sky"></div>
+  <div id="chat-app">
+    <aside id="history" class="window">
+      <header>
+        <span class="chat-label">History</span>
+        <button type="button" id="new-chat">New</button>
+      </header>
+      <div class="win-body" id="chat-list"></div>
+    </aside>
+    <main id="thread">
+      <header class="top">
+        <div>
+          <p class="mark"><span>Chat</span></p>
+          <h1>Vera <small id="model-state">loading</small></h1>
+          <p class="ship-name" id="chat-title">New chat</p>
+        </div>
+        <div class="top-meta">
+          <p id="mood" data-mood="listening">chat</p>
+          <time id="clock"></time>
+        </div>
+      </header>
+      <div id="messages" aria-live="polite"></div>
+      <form id="composer">
+        <label for="prompt">Tell Vera</label>
+        <div class="line">
+          <i></i><i></i><i></i><i></i>
+          <input id="prompt" name="prompt" autocomplete="off" placeholder="Write to VERA…">
+          <button type="submit">Send</button>
+        </div>
+      </form>
+    </main>
+  </div>
+  <script src="chat.js"></script>
+</body>
+</html>

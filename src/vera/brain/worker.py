@@ -52,45 +52,82 @@ def _prompt(tokenizer, messages: list[dict]) -> str:
     return _close_thinking(str(rendered))
 
 
+def reply_room(max_tokens: int, context_tokens: int, prompt_tokens: int) -> int:
+    """A negative budget means she writes until the context window is full."""
+    if max_tokens >= 0:
+        return max_tokens
+    return max(32, int(context_tokens) - int(prompt_tokens) - 16)
+
+
 class Loaded:
     def __init__(self) -> None:
         self.runtime = ""
         self.model = None
         self.tokenizer = None
         self.llm = None
+        self.context_tokens = 8192
 
     def complete(self, messages: list[dict], max_tokens: int) -> str:
         if self.runtime == "mlx":
-            from mlx_lm import generate
-            from mlx_lm.sample_utils import make_logits_processors, make_sampler
-
-            prompt = _prompt(self.tokenizer, messages)
-            # Qwen's non-thinking settings. Greedy decoding copies the previous reply.
-            return _strip_think(
-                str(
-                    generate(
-                        self.model,
-                        self.tokenizer,
-                        prompt=prompt,
-                        max_tokens=max_tokens,
-                        verbose=False,
-                        sampler=make_sampler(temp=0.7, top_p=0.8, top_k=20),
-                        logits_processors=make_logits_processors(
-                            presence_penalty=1.5, presence_context_size=512
-                        ),
-                    )
-                )
-            )
+            return self._mlx_complete(messages, max_tokens)
         assert self.llm is not None
+        limit = max(32, self.context_tokens // 2) if max_tokens < 0 else max_tokens
         result = self.llm.create_chat_completion(
             messages=messages,
-            max_tokens=max_tokens,
+            max_tokens=limit,
             temperature=0.7,
             top_p=0.8,
             top_k=20,
             repeat_penalty=1.1,
         )
         return _strip_think(str(result["choices"][0]["message"]["content"] or ""))
+
+    def _mlx_complete(self, messages: list[dict], max_tokens: int) -> str:
+        pieces: list[str] = []
+        working = list(messages)
+        for _ in range(6):
+            prompt = _prompt(self.tokenizer, working)
+            prompt_tokens = _count(self.tokenizer, prompt)
+            if prompt_tokens + 64 >= self.context_tokens and pieces:
+                break
+            text, reason = _mlx_generate(self.model, self.tokenizer, prompt, reply_room(max_tokens, self.context_tokens, prompt_tokens))
+            text = _strip_think(text)
+            if not text:
+                break
+            pieces.append(text)
+            if max_tokens >= 0 or reason != "length":
+                break
+            working = [
+                *messages,
+                {"role": "assistant", "content": "".join(pieces)},
+                {
+                    "role": "user",
+                    "content": "Continue exactly where you stopped. Do not repeat what you already wrote.",
+                },
+            ]
+        return "".join(pieces).strip()
+
+
+def _mlx_generate(model, tokenizer, prompt: str, max_tokens: int) -> tuple[str, str]:
+    from mlx_lm import stream_generate
+    from mlx_lm.sample_utils import make_logits_processors, make_sampler
+
+    # Qwen's non-thinking settings. Greedy decoding copies the previous reply.
+    parts: list[str] = []
+    reason = "stop"
+    for response in stream_generate(
+        model,
+        tokenizer,
+        prompt=prompt,
+        max_tokens=max_tokens,
+        sampler=make_sampler(temp=0.7, top_p=0.8, top_k=20),
+        logits_processors=make_logits_processors(presence_penalty=1.5, presence_context_size=512),
+    ):
+        if response.text:
+            parts.append(response.text)
+        if response.finish_reason:
+            reason = response.finish_reason
+    return "".join(parts), reason
 
 
 def _brief(exc: Exception) -> str:
@@ -313,6 +350,7 @@ def _load(request: dict) -> Loaded:
     runtime = request["runtime"]
     model_id = request["model"]
     loaded.runtime = runtime
+    loaded.context_tokens = max(512, int(request.get("context_tokens") or 8192))
     if runtime == "mlx":
         try:
             model, tokenizer = _mlx_load(model_id)

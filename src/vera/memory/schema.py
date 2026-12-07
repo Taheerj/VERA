@@ -139,6 +139,21 @@ CREATE TABLE IF NOT EXISTS calendar (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS chats (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id INTEGER PRIMARY KEY,
+    chat_id INTEGER NOT NULL REFERENCES chats(id),
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_meals_eaten ON meals(eaten_at);
 CREATE INDEX IF NOT EXISTS idx_weight_logged ON weight_logs(logged_at);
 CREATE INDEX IF NOT EXISTS idx_checks_active ON checks(active);
@@ -146,6 +161,7 @@ CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
 CREATE INDEX IF NOT EXISTS idx_turns_compacted ON turns(compacted, id);
 CREATE INDEX IF NOT EXISTS idx_journal_created ON journal(created_at);
 CREATE INDEX IF NOT EXISTS idx_calendar_day ON calendar(day);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_chat ON chat_messages(chat_id, id);
 """
 
 FTS = """

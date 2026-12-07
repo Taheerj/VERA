@@ -9,14 +9,13 @@ from pathlib import Path
 
 from vera.paths import plugins_dir, project_root
 
-# Public text-only MLX builds of Qwen3.5. The 9B 4-bit is the strongest that fits a 16 GB Mac beside speech.
-MAC_MODEL = "interimlabs/InterimLabs-Qwen3.5-9B-MLX-4bit"
-MAC_FALLBACK = "interimlabs/InterimLabs-Qwen3.5-4B-MLX-4bit"
-WINDOWS_REPO = "culturerevolt/gemma-4-12b-heretic-abliterated-GGUF"
-WINDOWS_FILE = "gemma-4-12b-heretic-Q6_K.gguf"
-WINDOWS_Q8 = "gemma-4-12b-heretic-Q8_0.gguf"
-WINDOWS_LARGE_REPO = "mradermacher/Qwen3.8-27B-Uncensored-Heretic-Abliterated-GGUF"
-WINDOWS_LARGE_FILE = "Qwen3.8-27B-Uncensored-Heretic-Abliterated.Q3_K_M.gguf"
+# Huihui's abliterated Qwen3.5 4B at 4-bit is the brain on a 16 GB Mac.
+STRATA_MODEL = "SQ-10"
+MAC_MODEL = "interimlabs/InterimLabs-Huihui-Qwen3.5-4B-abliterated-MLX-4bit"
+MAC_FALLBACK = None
+# Compact fits a 16 GB card. The label is the name Strata serves after setup.
+WINDOWS_MODEL = "qwen4-abliterated"
+WINDOWS_REPO = "SC117/Qwen4-35B-A3B-abliterated-Strata"
 
 
 @dataclass(frozen=True)
@@ -51,6 +50,25 @@ class Config:
         return 160
 
 
+def _runtime_override(profile: Profile) -> Profile:
+    """VERA_RUNTIME=strata uses a Strata server instead of loading a model in VERA."""
+    chosen = os.environ.get("VERA_RUNTIME", "").strip().lower()
+    if chosen != "strata":
+        return profile
+    model = os.environ.get("VERA_STRATA_MODEL", "").strip()
+    if not model and profile.runtime == "strata":
+        model = profile.model
+    return Profile(
+        name=profile.name,
+        runtime="strata",
+        model=model or STRATA_MODEL,
+        context_tokens=min(profile.context_tokens, 8192),
+        fallback_model=None,
+        n_gpu_layers=profile.n_gpu_layers,
+        model_repo=profile.model_repo,
+    )
+
+
 def detect_profile_name() -> str:
     chosen = os.environ.get("VERA_PROFILE", "").strip().lower()
     if chosen in {"mac", "windows"}:
@@ -72,11 +90,10 @@ def default_profile(name: str, root: Path) -> Profile:
         )
     return Profile(
         name="windows",
-        runtime="llama.cpp",
-        model=str(root / "models" / WINDOWS_FILE),
+        runtime="strata",
+        model=WINDOWS_MODEL,
         context_tokens=16384,
-        fallback_model=str(root / "models" / WINDOWS_Q8),
-        n_gpu_layers=-1,
+        fallback_model=None,
         model_repo=WINDOWS_REPO,
     )
 
@@ -109,6 +126,7 @@ def load_config(root: Path | None = None) -> Config:
                 n_gpu_layers=int(chosen.get("n_gpu_layers", profile.n_gpu_layers)),
                 model_repo=chosen.get("model_repo", profile.model_repo),
             )
+    profile = _runtime_override(profile)
     db_path = root / "data" / "vera.db"
     return Config(
         root=root,

@@ -26,7 +26,7 @@ Then install the extra that matches the machine.
 
 ## macOS
 
-Apple silicon. The language model, the ear, and the voice download from Hugging Face the first time she starts. That is several gigabytes, and a 16 GB Mac is the machine this build is aimed at.
+Apple silicon. She answers with Huihui’s abliterated Qwen3.5 4B at 4-bit through MLX. The first launch downloads about 2.4 GB from Hugging Face if it is not already cached. The ear and the voice download on first use too. Chat mode (`python -m vera.chat`) uses the same model and can search the web.
 
 ```bash
 pip install -e ".[voice,mac,embed]"
@@ -45,18 +45,17 @@ python -m vera install
 
 ## Windows
 
-She answers with a GGUF model through llama.cpp, using the GPU when that build of `llama-cpp-python` can see it. Put this file in `models/` before the first launch:
+She answers with Qwen 4 abliterated through Strata. The pack is Qwen4-35B-A3B Compact, the one made for a 16 GB graphics card. Voice (`python -m vera`) and chat (`python -m vera.chat`) both use the server this leaves at `http://127.0.0.1:8080`.
 
-`models/gemma-4-12b-heretic-Q6_K.gguf`
-
-It comes from the Hugging Face repo `culturerevolt/gemma-4-12b-heretic-abliterated-GGUF`.
+Run this once before the first launch. It installs Strata if it is missing and downloads about 34 GB into `models/qwen4-abliterated/`.
 
 ```bat
 pip install -e ".[voice,windows,embed]"
+python -m vera.setup_strata
 python -m vera
 ```
 
-The window, the wake phrase, and the terminal work the same way as on a Mac. Speech uses Kokoro when `models/kokoro-v1.0.onnx` and `models/voices-v1.0.bin` are present, and the Windows voice otherwise. Hearing uses faster-whisper, which downloads a small model on first use.
+The window, the wake phrase, and the terminal work the same way as on a Mac. Speech uses Kokoro when `models/kokoro-v1.0.onnx` and `models/voices-v1.0.bin` are present, and the Windows voice otherwise. Hearing uses faster-whisper, which downloads a small model on first use. Chat can search the web, and she can save a long answer under `data/notes/`.
 
 ```bat
 python -m vera install
@@ -66,14 +65,15 @@ That writes a startup script. `python -m vera uninstall` removes it.
 
 ## Linux
 
-Same language-model path as Windows. Install PortAudio so the microphone and speaker can open (`libportaudio2` on Debian and Ubuntu), then:
+Same language model as Windows: Qwen 4 abliterated through Strata. Install PortAudio so the microphone and speaker can open (`libportaudio2` on Debian and Ubuntu), then:
 
 ```bash
 pip install -e ".[voice,windows,embed]"
+python -m vera.setup_strata
 python -m vera
 ```
 
-Place `models/gemma-4-12b-heretic-Q6_K.gguf` first. The stock `llama-cpp-python` wheel runs on the CPU. A CUDA or Vulkan build of that package is what puts the model on a GPU.
+`python -m vera.chat` uses that same server. The stock install still pulls the Windows extra for the microphone stack. Strata uses the NVIDIA card when the installer finds one.
 
 Speech uses Kokoro when `kokoro-v1.0.onnx` and `voices-v1.0.bin` are in `models/`. Without those files she still prints each reply. Login install is only on macOS and Windows, so start her from the terminal.
 
@@ -96,9 +96,9 @@ wake_phrase = "hey vera"
 hotkey = "<ctrl>+<shift>+<space>"
 
 [profile.windows]
-model = "models/gemma-4-12b-heretic-Q6_K.gguf"
+runtime = "strata"
+model = "qwen4-abliterated"
 context_tokens = 16384
-n_gpu_layers = -1
 ```
 
 `VERA_ROOT` points at the project folder. `VERA_NO_BROWSER=1` leaves the window closed. `VERA_NO_BRAIN=1` skips the language model. `VERA_HEADLESS=1` skips the menu-bar icon and waits in the terminal.

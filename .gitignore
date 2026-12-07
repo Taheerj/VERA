@@ -9,5 +9,6 @@ data/*.db
 data/*.db-*
 data/*.pid
 data/speech/
+data/notes/
 models/
 .DS_Store
